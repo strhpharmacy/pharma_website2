@@ -1,0 +1,1015 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>File Inventory & Logistics Tracker</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+        
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: #f1f1f1; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+        .fade-in { animation: fadeIn 0.3s ease-in-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* Sticky header for sections inside the scrollable container */
+        .section-header {
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 h-screen flex flex-col overflow-hidden">
+
+    <!-- Notification Toast -->
+    <div id="toast" class="fixed top-5 right-5 z-50 transform transition-all duration-300 translate-x-full opacity-0">
+        <div class="bg-gray-800 text-white px-6 py-4 rounded-lg shadow-xl flex items-center space-x-3">
+            <i class="fas fa-check-circle text-green-400"></i>
+            <span id="toast-message">Action successful</span>
+        </div>
+    </div>
+
+    <!-- Header (Blue) -->
+    <header class="bg-blue-600 border-b border-blue-700 shadow-lg z-10">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <div class="bg-white text-blue-600 p-2 rounded-lg">
+                    <i class="fas fa-folder-open text-xl"></i>
+                </div>
+                <div>
+                    <!-- Text changed to white for contrast -->
+                    <h1 class="text-xl font-bold text-white tracking-tight">Log Inventory</h1>
+                    <!-- Font size increased to text-sm -->
+                    <p class="text-sm text-blue-200">Southern Tagalog Regional Hospital - Pharmacy Section</p>
+                </div>
+            </div>
+            <div class="flex items-center space-x-4">
+                <!-- Button text changed for contrast -->
+                <button onclick="exportToCSV()" class="text-blue-200 hover:text-white transition-colors text-sm font-medium flex items-center space-x-2">
+                    <i class="fas fa-download"></i>
+                    <span class="hidden sm:inline">Export CSV</span>
+                </button>
+                <button onclick="triggerClearAllData()" class="text-blue-200 hover:text-red-300 transition-colors text-sm font-medium flex items-center space-x-2">
+                    <i class="fas fa-trash-alt"></i>
+                    <span class="hidden sm:inline">Reset</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content (BACKGROUND CHANGED TO LIGHT BLUE) -->
+    <main class="flex-1 flex flex-col lg:flex-row max-w-7xl mx-auto w-full overflow-hidden bg-blue-50">
+        
+        <!-- Left Panel: Input Form (Kept White for contrast) -->
+        <aside class="w-full lg:w-1/3 bg-white border-b lg:border-b-0 lg:border-r border-slate-200 p-6 flex flex-col overflow-y-auto shadow-inner lg:shadow-md">
+            <h2 class="text-lg font-semibold mb-6 flex items-center text-slate-700">
+                <i class="fas fa-pen-to-square mr-2 text-blue-500"></i> Log Transaction
+            </h2>
+            
+            <form id="logForm" class="space-y-4">
+                
+                <!-- Transaction Type (OUTGOING on Left, INCOMING on Right) -->
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-2">Transaction Type</label>
+                    <div class="grid grid-cols-2 gap-4">
+                        <label class="cursor-pointer">
+                            <input type="radio" name="type" value="OUTGOING" class="peer sr-only" checked>
+                            <div class="p-3 text-center border-2 border-slate-200 rounded-lg peer-checked:border-emerald-500 peer-checked:bg-emerald-50 peer-checked:text-emerald-700 transition-all">
+                                <i class="fas fa-paper-plane mb-1 block text-lg"></i>
+                                <span class="text-sm font-medium">Outgoing</span>
+                            </div>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="type" value="INCOMING" class="peer sr-only">
+                            <div class="p-3 text-center border-2 border-slate-200 rounded-lg peer-checked:border-blue-500 peer-checked:bg-blue-50 peer-checked:text-blue-700 transition-all">
+                                <i class="fas fa-inbox mb-1 block text-lg"></i>
+                                <span class="text-sm font-medium">Incoming</span>
+                            </div>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Inputs -->
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">Document Name</label>
+                    <input type="text" id="fileName" required placeholder="e.g. Purchase Request" 
+                        class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all">
+                </div>
+                
+                <!-- Section Selection (PHARMACY on Left, PLANNING on Right) -->
+                <div class="space-y-1">
+                    <label class="block text-sm font-medium text-slate-700 mb-2">Section</label>
+                    <div class="grid grid-cols-2 gap-4">
+                        <label class="cursor-pointer">
+                            <input type="radio" name="section" value="PHARMACY" class="peer sr-only" checked>
+                            <div class="p-3 text-center border-2 border-slate-200 rounded-lg peer-checked:border-cyan-500 peer-checked:bg-cyan-50 peer-checked:text-cyan-700 transition-all">
+                                <i class="fas fa-pills mb-1 block text-lg"></i>
+                                <span class="text-sm font-medium">Pharmacy</span>
+                            </div>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="section" value="PLANNING" class="peer sr-only">
+                            <div class="p-3 text-center border-2 border-slate-200 rounded-lg peer-checked:border-fuchsia-500 peer-checked:bg-fuchsia-50 peer-checked:text-fuchsia-700 transition-all">
+                                <i class="fas fa-clipboard-list mb-1 block text-lg"></i>
+                                <span class="text-sm font-medium">Planning</span>
+                            </div>
+                        </label>
+                    </div>
+                </div>
+
+
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 mb-1">DTRAK Number</label>
+                        <input type="text" id="dtrakNum" required placeholder="e.g. 8001" 
+                            class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 mb-1">Department</label>
+                        <input type="text" id="department" required placeholder="e.g. MCC / HR" 
+                            class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all">
+                    </div>
+                </div>
+
+                <div>
+                    <!-- CHANGED TYPE TO 'DATE' -->
+                    <label class="block text-sm font-medium text-slate-700 mb-1">Date</label>
+                    <input type="date" id="timestamp" required
+                        class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all text-slate-600">
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">Notes (Optional)</label>
+                    <textarea id="notes" rows="3" placeholder="Additional details..." 
+                        class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all resize-none"></textarea>
+                </div>
+
+                <button type="submit" 
+                    class="w-full bg-slate-800 hover:bg-slate-900 text-white font-semibold py-3 px-4 rounded-lg shadow-md hover:shadow-lg transition-all transform active:scale-95 flex justify-center items-center">
+                    <i class="fas fa-save mr-2"></i> Save Entry
+                </button>
+            </form>
+        </aside>
+
+        <!-- Right Panel: History List (Kept White for contrast) -->
+        <section class="flex-1 flex flex-col bg-white overflow-hidden shadow-inner lg:shadow-md">
+            
+            <!-- Filters (Kept White) -->
+            <div class="p-4 bg-white border-b border-slate-200 flex flex-col sm:flex-row gap-4 items-center justify-between">
+                <div class="flex flex-col sm:flex-row gap-3 w-full sm:w-auto flex-1">
+                    <div class="relative flex-1">
+                        <i class="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-slate-400"></i>
+                        <input type="text" id="searchInput" placeholder="Search DTRAK, Dept, or Doc Name..." 
+                            class="w-full pl-10 pr-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm">
+                    </div>
+                    <!-- UPDATED FILTER DROPDOWN -->
+                    <select id="filterType" class="border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm bg-white text-slate-700 cursor-pointer">
+                        <option value="ALL">All Documents</option>
+                        <option value="INCOMING">Incoming Only</option>
+                        <option value="OUTGOING">Outgoing Only</option>
+                        <option value="COMPLETED">Completed Only</option>
+                        <option value="PLANNING_DOCS">Planning Documents</option>
+                        <option value="PHARMACY_DOCS">Pharmacy Documents</option>
+                    </select>
+                </div>
+                
+                <div class="flex space-x-2 text-sm text-slate-500 whitespace-nowrap">
+                    <span id="totalCount" class="font-bold text-slate-800">0</span> Records found
+                </div>
+            </div>
+
+            <!-- Table Header (Sticky - CHANGED TO LIGHT BLUE) -->
+            <div class="bg-blue-100 border-b border-blue-200 px-6 py-3 grid grid-cols-12 gap-4 text-xs font-bold text-blue-800 uppercase tracking-wider hidden md:grid">
+                <div class="col-span-2">Date</div>
+                <div class="col-span-1">Type</div>
+                <div class="col-span-3">Document Name</div>
+                <div class="col-span-2">DTRAK #</div>
+                <div class="col-span-1">Section</div> 
+                <div class="col-span-1">Status</div> 
+                <div class="col-span-2 text-right">Actions / Dept</div>
+            </div>
+
+            <!-- List Container -->
+            <div id="logContainer" class="flex-1 overflow-y-auto p-4 md:p-0 space-y-3 md:space-y-0">
+                <!-- Items will be injected here via JS -->
+            </div>
+            
+            <!-- Empty State -->
+            <div id="emptyState" class="hidden flex-col items-center justify-center h-full text-slate-400">
+                <i class="fas fa-folder-open text-6xl mb-4 text-slate-300"></i>
+                <p class="text-lg font-medium">No records found</p>
+                <p class="text-sm">Add a new file entry to get started.</p>
+            </div>
+
+        </section>
+    </main>
+    
+    <!-- Custom Confirmation Modal (Used for Delete/Clear) -->
+    <div id="confirmationModal" class="fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center hidden">
+        <div class="bg-white p-6 rounded-xl shadow-2xl max-w-sm w-full transform scale-95 transition-all duration-200">
+            <h3 id="modalTitle" class="text-lg font-bold text-slate-800 mb-4 flex items-center"></h3>
+            <p id="modalMessage" class="text-sm text-slate-600 mb-6"></p>
+            <div class="flex justify-end space-x-3">
+                <button id="modalCancel" class="px-4 py-2 text-sm font-medium text-slate-600 bg-slate-100 rounded-lg hover:bg-slate-200 transition-colors">
+                    Cancel
+                </button>
+                <button id="modalConfirm" class="px-4 py-2 text-sm font-medium text-white rounded-lg bg-red-600 hover:bg-red-700 transition-colors shadow-md">
+                    Confirm Action
+                </button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Document Details Modal -->
+    <div id="detailsModal" class="fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center hidden">
+        <div class="bg-white p-6 rounded-xl shadow-2xl max-w-lg w-full transform scale-95 transition-all duration-200">
+            <div class="flex justify-between items-start mb-4 border-b pb-3">
+                <h3 id="detailsTitle" class="text-xl font-bold text-slate-800">Document Details</h3>
+                <button onclick="closeDetailsModal()" class="text-slate-400 hover:text-slate-700 transition-colors">
+                    <i class="fas fa-times text-xl"></i>
+                </button>
+            </div>
+            <div id="detailsContainer" class="max-h-[70vh] overflow-y-auto pr-2">
+                <!-- Details content injected here -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Edit Modal -->
+    <div id="editModal" class="fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center hidden">
+        <div class="bg-white p-8 rounded-xl shadow-2xl max-w-xl w-full transform scale-95 transition-all duration-200 max-h-[90vh] overflow-y-auto">
+            <div class="flex justify-between items-start mb-6 border-b pb-3">
+                <h3 class="text-2xl font-bold text-slate-800 flex items-center">
+                    <i class="fas fa-edit mr-3 text-blue-600"></i> Edit Log Entry
+                </h3>
+                <button onclick="closeEditModal()" class="text-slate-400 hover:text-slate-700 transition-colors">
+                    <i class="fas fa-times text-xl"></i>
+                </button>
+            </div>
+            
+            <form id="editForm" class="space-y-4">
+                <input type="hidden" id="editId">
+                <input type="hidden" id="editStatus">
+
+                <!-- Type -->
+                <div class="grid grid-cols-2 gap-4">
+                    <div class="text-sm font-medium text-slate-700">Transaction Type</div>
+                    <div class="flex space-x-4">
+                        <label class="flex items-center space-x-1">
+                            <input type="radio" name="editType" value="OUTGOING" class="form-radio text-emerald-600">
+                            <span>Outgoing</span>
+                        </label>
+                        <label class="flex items-center space-x-1">
+                            <input type="radio" name="editType" value="INCOMING" class="form-radio text-blue-600">
+                            <span>Incoming</span>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Document Name -->
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">Document Name</label>
+                    <input type="text" id="editFileName" required 
+                        class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
+                </div>
+
+                <!-- Section -->
+                <div class="grid grid-cols-2 gap-4">
+                    <div class="text-sm font-medium text-slate-700">Section</div>
+                    <div class="flex space-x-4">
+                        <label class="flex items-center space-x-1">
+                            <input type="radio" name="editSection" value="PHARMACY" class="form-radio text-cyan-600">
+                            <span>Pharmacy</span>
+                        </label>
+                        <label class="flex items-center space-x-1">
+                            <input type="radio" name="editSection" value="PLANNING" class="form-radio text-fuchsia-600">
+                            <span>Planning</span>
+                        </label>
+                    </div>
+                </div>
+
+
+                <!-- DTRAK & Department -->
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 mb-1">DTRAK Number</label>
+                        <input type="text" id="editDtrakNum" required 
+                            class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 mb-1">Department/Contact</label>
+                        <input type="text" id="editDepartment" required 
+                            class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
+                    </div>
+                </div>
+
+                <!-- Date -->
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">Date Logged</label>
+                    <input type="date" id="editTimestamp" required
+                        class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none text-slate-600">
+                </div>
+
+                <!-- Notes -->
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">Notes (Optional)</label>
+                    <textarea id="editNotes" rows="3" 
+                        class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none resize-none"></textarea>
+                </div>
+
+                <div class="flex justify-end pt-4">
+                    <button type="submit" 
+                        class="bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 px-6 rounded-lg shadow-md hover:shadow-lg transition-all transform active:scale-95 flex justify-center items-center">
+                        <i class="fas fa-save mr-2"></i> Save Changes
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        // --- State Management ---
+        // Using localStorage for persistent storage in this single-file application
+        let logs = JSON.parse(localStorage.getItem('fileInventoryLogs')) || [];
+
+        // --- DOM Elements ---
+        const logForm = document.getElementById('logForm');
+        const logContainer = document.getElementById('logContainer');
+        const searchInput = document.getElementById('searchInput');
+        const filterType = document.getElementById('filterType'); 
+        const totalCount = document.getElementById('totalCount');
+        const emptyState = document.getElementById('emptyState');
+        const toast = document.getElementById('toast');
+        const toastMsg = document.getElementById('toast-message');
+        
+        // Confirmation Modal Elements
+        const modal = document.getElementById('confirmationModal');
+        const modalTitle = document.getElementById('modalTitle');
+        const modalMessage = document.getElementById('modalMessage');
+        const modalCancel = document.getElementById('modalCancel');
+        const modalConfirm = document.getElementById('modalConfirm');
+        let pendingAction = null; // Stores the function to execute on confirmation
+        
+        // Details Modal Elements
+        const detailsModal = document.getElementById('detailsModal');
+        const detailsTitle = document.getElementById('detailsTitle');
+        const detailsContainer = document.getElementById('detailsContainer');
+
+        // Edit Modal Elements
+        const editModal = document.getElementById('editModal');
+        const editForm = document.getElementById('editForm');
+
+
+        // --- Initialization ---
+        // Set default date to now (YYYY-MM-DD format for type="date")
+        const today = new Date();
+        const year = today.getFullYear();
+        const month = String(today.getMonth() + 1).padStart(2, '0');
+        const day = String(today.getDate()).padStart(2, '0');
+        document.getElementById('timestamp').value = `${year}-${month}-${day}`;
+
+        // --- Event Listeners ---
+        
+        // Form Submit
+        logForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            
+            const newLog = {
+                id: Date.now().toString(),
+                type: document.querySelector('input[name="type"]:checked').value,
+                fileName: document.getElementById('fileName').value,
+                section: document.querySelector('input[name="section"]:checked').value,
+                dtrakNum: document.getElementById('dtrakNum').value,
+                department: document.getElementById('department').value,
+                timestamp: document.getElementById('timestamp').value,
+                notes: document.getElementById('notes').value,
+                status: 'PENDING' 
+            };
+
+            logs.unshift(newLog); // Add to top
+            saveLogs();
+            renderLogs();
+            logForm.reset();
+            
+            // Reset date to current
+            document.getElementById('timestamp').value = `${year}-${month}-${day}`;
+            
+            showToast('Transaction logged successfully');
+        });
+
+        // Edit Form Submit
+        editForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            
+            try {
+                const selectedType = document.querySelector('input[name="editType"]:checked');
+                const selectedSection = document.querySelector('input[name="editSection"]:checked');
+                
+                if (!selectedType || !selectedSection) {
+                    console.error("EDIT SAVE ERROR: Transaction Type or Section is not selected.");
+                    showToast('Error: Please select both Type and Section to save changes.');
+                    return;
+                }
+
+                const editedLog = {
+                    id: document.getElementById('editId').value,
+                    type: selectedType.value,
+                    fileName: document.getElementById('editFileName').value,
+                    section: selectedSection.value,
+                    dtrakNum: document.getElementById('editDtrakNum').value,
+                    department: document.getElementById('editDepartment').value,
+                    timestamp: document.getElementById('editTimestamp').value,
+                    notes: document.getElementById('editNotes').value,
+                    status: document.getElementById('editStatus').value // Maintain existing status
+                };
+
+                const logIndex = logs.findIndex(log => log.id === editedLog.id);
+                if (logIndex !== -1) {
+                    logs[logIndex] = editedLog;
+                    saveLogs();
+                    renderLogs();
+                    closeEditModal();
+                    showToast(`Record updated: ${editedLog.fileName}`);
+                } else {
+                    console.error("EDIT SAVE ERROR: Log ID not found:", editedLog.id);
+                    showToast('Error: Record ID not found. Cannot save changes.');
+                }
+            } catch (error) {
+                console.error("An unhandled error occurred during log submission:", error);
+                showToast('System Error: Could not save changes. Check console for details.');
+            }
+        });
+
+
+        // Search Input
+        searchInput.addEventListener('input', () => {
+            renderLogs();
+        });
+
+        // Filter Dropdown
+        filterType.addEventListener('change', () => {
+            renderLogs();
+        });
+
+        // Confirmation Modal Listeners
+        function closeDeleteModal() {
+            modal.classList.add('hidden');
+            pendingAction = null;
+        }
+
+        modalCancel.addEventListener('click', closeDeleteModal);
+        modalConfirm.addEventListener('click', () => {
+            if (pendingAction) {
+                pendingAction();
+            }
+            closeDeleteModal();
+        });
+        // Close modal when clicking outside (on the backdrop)
+        modal.addEventListener('click', (e) => {
+            if (e.target === modal) {
+                closeDeleteModal();
+            }
+        });
+        
+        // Details Modal Listeners
+        function closeDetailsModal() {
+            detailsModal.classList.add('hidden');
+        }
+        detailsModal.addEventListener('click', (e) => {
+            if (e.target === detailsModal) {
+                closeDetailsModal();
+            }
+        });
+
+        // Edit Modal Listeners
+        function closeEditModal() {
+            editModal.classList.add('hidden');
+        }
+        editModal.addEventListener('click', (e) => {
+            if (e.target === editModal) {
+                closeEditModal();
+            }
+        });
+
+        // --- Core Functions ---
+
+        function saveLogs() {
+            localStorage.setItem('fileInventoryLogs', JSON.stringify(logs));
+        }
+
+        // Pre-populates and displays the Edit Modal
+        function openEditModal(id) {
+            const log = logs.find(l => l.id === id);
+            if (!log) return;
+            
+            console.log(`Opening edit modal for ID: ${log.id}`); // Debug log
+
+            // Populate hidden fields
+            document.getElementById('editId').value = log.id;
+            document.getElementById('editStatus').value = log.status;
+            
+            // Populate standard fields
+            document.getElementById('editFileName').value = log.fileName;
+            document.getElementById('editDtrakNum').value = log.dtrakNum;
+            document.getElementById('editDepartment').value = log.department;
+            document.getElementById('editTimestamp').value = log.timestamp;
+            document.getElementById('editNotes').value = log.notes;
+
+            // Check radio buttons (Type)
+            const typeRadio = document.querySelector(`input[name="editType"][value="${log.type}"]`);
+            if (typeRadio) typeRadio.checked = true;
+            else console.warn(`Type radio for value "${log.type}" not found.`);
+
+            // Check radio buttons (Section)
+            const sectionRadio = document.querySelector(`input[name="editSection"][value="${log.section}"]`);
+            if (sectionRadio) sectionRadio.checked = true;
+            else console.warn(`Section radio for value "${log.section}" not found.`);
+
+
+            editModal.classList.remove('hidden');
+        }
+
+
+        // Deletes a single record - executed by modal confirmation
+        function deleteLog(id) {
+            logs = logs.filter(log => log.id !== id);
+            saveLogs();
+            renderLogs();
+            showToast('Record deleted');
+        }
+
+        // Function to trigger the modal for single log deletion
+        function triggerDeleteLog(id) {
+            const log = logs.find(l => l.id === id);
+            if (!log) return;
+            
+            modalTitle.innerHTML = `<i class="fas fa-triangle-exclamation text-yellow-500 mr-2"></i> Delete Record`;
+            modalMessage.textContent = `Are you sure you want to permanently delete the document "${log.fileName}" (DTRAK: ${log.dtrakNum})? This action cannot be undone.`;
+            pendingAction = () => deleteLog(id); // Set the execution function
+            modalConfirm.textContent = 'Yes, Delete Record';
+            modal.classList.remove('hidden');
+        }
+
+        // Clears all data - executed by modal confirmation
+        function clearAllData() {
+            logs = [];
+            saveLogs();
+            renderLogs();
+            showToast('All data cleared');
+        }
+
+        // Function to trigger the modal for clearing all data
+        function triggerClearAllData() {
+            modalTitle.innerHTML = `<i class="fas fa-radiation text-red-600 mr-2"></i> Clear All Data`;
+            modalMessage.textContent = `WARNING: This will delete ALL ${logs.length} records in your inventory log. This action cannot be undone. Do you wish to proceed?`;
+            pendingAction = clearAllData; // Set the execution function
+            modalConfirm.textContent = 'Yes, Clear All';
+            modal.classList.remove('hidden');
+        }
+
+        // Toggles the completion status of a log entry
+        function toggleStatus(id) {
+            const logIndex = logs.findIndex(log => log.id === id);
+            if (logIndex !== -1) {
+                const currentStatus = logs[logIndex].status;
+                logs[logIndex].status = currentStatus === 'PENDING' ? 'COMPLETED' : 'PENDING';
+                saveLogs();
+                renderLogs();
+                showToast(`Document marked as ${logs[logIndex].status}`);
+            }
+        }
+        
+        // Shows the details modal for a specific log 
+        function showDetailsModal(id) {
+            const log = logs.find(l => l.id === id);
+            if (!log) return;
+
+            detailsTitle.textContent = log.fileName;
+            
+            // Determine type color for the title
+            const typeColor = log.type === 'INCOMING' ? 'text-blue-600' : 'text-emerald-600';
+            
+            const isCompleted = log.status === 'COMPLETED';
+            const statusBadgeClasses = isCompleted ? 'bg-green-100 text-green-700' : 'bg-yellow-100 text-yellow-700';
+            const statusIcon = isCompleted ? 'fa-check-circle' : 'fa-hourglass-half';
+            const statusText = isCompleted ? 'Completed' : 'Pending';
+
+            // Determine section color
+            const isPlanning = log.section === 'PLANNING';
+            const sectionBadgeClasses = isPlanning ? 'bg-fuchsia-100 text-fuchsia-700' : 'bg-cyan-100 text-cyan-700';
+            const sectionIcon = isPlanning ? 'fa-clipboard-list' : 'fa-pills';
+
+            // Populate details content
+            detailsContainer.innerHTML = `
+                <div class="space-y-6">
+                    <!-- Type and Status Row -->
+                    <div class="flex items-center space-x-4 border-b border-slate-100 pb-4">
+                        <div class="flex-1">
+                            <span class="text-xs font-medium text-slate-500 block mb-1">Transaction Type</span>
+                            <span class="text-lg font-bold ${typeColor}">${log.type}</span>
+                        </div>
+                        <div class="flex-1">
+                            <span class="text-xs font-medium text-slate-500 block mb-1">Current Status</span>
+                            <span class="inline-flex items-center px-3 py-1 rounded-full text-sm font-semibold ${statusBadgeClasses}">
+                                <i class="fas ${statusIcon} mr-2"></i> ${statusText}
+                            </span>
+                        </div>
+                    </div>
+
+                    <!-- DTRAK and Section Row -->
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <span class="text-xs font-medium text-slate-500 block mb-1">DTRAK Number</span>
+                            <span class="text-slate-800 font-mono text-base font-semibold">${log.dtrakNum || '--'}</span>
+                        </div>
+                        <div>
+                            <span class="text-xs font-medium text-slate-500 block mb-1">Assigned Section</span>
+                            <span class="inline-flex items-center px-3 py-1 rounded-full text-sm font-semibold ${sectionBadgeClasses}">
+                                <i class="fas ${sectionIcon} mr-2"></i> ${log.section || '--'}</span>
+                        </div>
+                    </div>
+
+                    <!-- Department/Contact and Date Row -->
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <span class="text-xs font-medium text-slate-500 block mb-1">Department/Contact</span>
+                            <span class="text-slate-800 text-base font-semibold">${log.department || '--'}</span>
+                        </div>
+                        <div>
+                            <span class="text-xs font-medium text-slate-500 block mb-1">Date Logged</span>
+                            <span class="text-slate-800 text-base font-semibold">${formatDate(log.timestamp)}</span>
+                        </div>
+                    </div>
+                    
+                    <!-- Notes Section -->
+                    <div>
+                        <span class="text-xs font-medium text-slate-500 block mb-2">Notes</span>
+                        <div class="bg-slate-50 p-4 rounded-lg border border-slate-200 min-h-[50px] overflow-auto">
+                            <p class="text-slate-700 whitespace-pre-wrap text-sm">${log.notes || 'No additional notes provided.'}</p>
+                        </div>
+                    </div>
+                    
+                    <!-- Footer action to delete/edit from within the details modal -->
+                    <div class="flex justify-between pt-4 border-t border-slate-100">
+                         <button onclick="closeDetailsModal(); openEditModal('${log.id}')" 
+                                class="text-blue-500 text-sm font-medium flex items-center bg-blue-50 px-3 py-1.5 rounded-lg hover:bg-blue-100 transition-colors">
+                            <i class="fas fa-edit mr-2"></i> Edit Record
+                        </button>
+                         <button onclick="closeDetailsModal(); triggerDeleteLog('${log.id}')" 
+                                class="text-red-500 text-sm font-medium flex items-center bg-red-50 px-3 py-1.5 rounded-lg hover:bg-red-100 transition-colors">
+                            <i class="fas fa-trash-alt mr-2"></i> Delete Record
+                        </button>
+                    </div>
+                </div>
+            `;
+
+            detailsModal.classList.remove('hidden');
+        }
+
+
+        function showToast(message) {
+            toastMsg.textContent = message;
+            toast.classList.remove('translate-x-full', 'opacity-0');
+            setTimeout(() => {
+                toast.classList.add('translate-x-full', 'opacity-0');
+            }, 3000);
+        }
+
+        function formatDate(isoString) {
+            // Updated to format only the date (YYYY-MM-DD string) to Month Day, Year
+            const date = new Date(isoString + 'T00:00:00Z'); // Add time and Z to ensure UTC interpretation
+            // We use UTC methods to avoid time zone conversion issues when dealing with date-only strings
+            return new Intl.DateTimeFormat('en-US', {
+                year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC'
+            }).format(date);
+        }
+
+        /**
+         * Creates the HTML elements for a single log entry (desktop row and mobile card).
+         */
+        function createLogElements(log) {
+            const isIncoming = log.type === 'INCOMING';
+            const badgeColor = isIncoming ? 'bg-blue-100 text-blue-700' : 'bg-emerald-100 text-emerald-700';
+            const icon = isIncoming ? 'fa-arrow-down' : 'fa-arrow-up';
+            
+            const isCompleted = log.status === 'COMPLETED';
+            const statusBadge = isCompleted ? 'bg-green-100 text-green-700' : 'bg-yellow-100 text-yellow-700';
+            const statusIcon = isCompleted ? 'fa-check-circle' : 'fa-hourglass-half';
+            const statusText = isCompleted ? 'Comp' : 'Pend'; // Shortened for small column
+
+            const isPlanning = log.section === 'PLANNING';
+            const sectionBadge = isPlanning ? 'bg-fuchsia-100 text-fuchsia-700' : 'bg-cyan-100 text-cyan-700';
+            const sectionText = isPlanning ? 'Plan' : 'Pharm'; // Shortened for small column
+
+            const displayDtrak = log.dtrakNum || '<span class="text-slate-300 italic">--</span>';
+            const displayDept = log.department || log.contact || '<span class="text-slate-300 italic">--</span>';
+
+            // Desktop Row
+            const desktopRow = document.createElement('div');
+            desktopRow.className = 'bg-white border-b border-slate-200 hover:bg-slate-50 transition-colors hidden md:grid grid-cols-12 gap-4 px-6 py-4 items-center fade-in';
+            desktopRow.innerHTML = `
+                <div class="col-span-2 text-sm text-slate-600 font-medium">${formatDate(log.timestamp)}</div>
+                <div class="col-span-1">
+                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${badgeColor}">
+                        <i class="fas ${icon} mr-1.5"></i> ${log.type === 'INCOMING' ? 'IN' : 'OUT'}
+                    </span>
+                </div>
+                <!-- Document Name is now clickable to show details -->
+                <div class="col-span-3 text-sm font-semibold text-slate-800 truncate cursor-pointer hover:text-blue-600 transition-colors" onclick="showDetailsModal('${log.id}')" title="View Details: ${log.fileName}">
+                    ${log.fileName}
+                </div>
+                <div class="col-span-2 text-sm font-mono text-slate-600 truncate" title="DTRAK: ${log.dtrakNum || ''}">${displayDtrak}</div>
+                
+                <!-- Section Column -->
+                <div class="col-span-1 text-sm">
+                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${sectionBadge}" title="${log.section}">
+                        ${sectionText}
+                    </span>
+                </div>
+                
+                <!-- Status Column -->
+                <div class="col-span-1 text-sm">
+                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${statusBadge}" title="${log.status}">
+                        ${statusText}
+                    </span>
+                </div>
+
+                <!-- Actions / Dept Column -->
+                <div class="col-span-2 text-right relative group flex items-center justify-end space-x-2">
+                    <span class="text-xs text-slate-500 font-medium truncate hidden lg:block" title="Dept/Contact: ${log.department || ''}">
+                        ${displayDept}
+                    </span>
+                    <!-- Edit Button -->
+                    <button onclick="openEditModal('${log.id}')" 
+                            class="text-slate-400 hover:text-blue-500 transition-colors p-1" title="Edit Record">
+                        <i class="fas fa-edit"></i>
+                    </button>
+                    <!-- Toggle Status Button -->
+                    <button onclick="toggleStatus('${log.id}')" 
+                            class="text-slate-400 hover:text-green-500 transition-colors p-1" title="${isCompleted ? 'Mark Pending' : 'Mark Completed'}">
+                        <i class="fas ${isCompleted ? 'fa-undo' : 'fa-check'}"></i>
+                    </button>
+                    ${log.notes ? `<i class="fas fa-sticky-note text-slate-400 cursor-help" title="${log.notes}"></i>` : ''}
+                    <!-- Delete Button (using modal trigger) -->
+                    <button onclick="triggerDeleteLog('${log.id}')" class="text-slate-400 hover:text-red-500 transition-colors p-1" title="Delete Record">
+                        <i class="fas fa-trash-alt"></i>
+                    </button>
+                </div>
+            `;
+
+            // Mobile Card
+            const mobileCard = document.createElement('div');
+            mobileCard.className = 'bg-white p-4 rounded-lg shadow-sm border border-slate-200 md:hidden fade-in relative';
+            mobileCard.innerHTML = `
+                <div class="flex justify-between items-start mb-2">
+                    <span class="inline-flex items-center px-2 py-1 rounded text-xs font-bold ${badgeColor}">
+                        <i class="fas ${icon} mr-1"></i> ${log.type}
+                    </span>
+                    <div class="flex items-center space-x-2">
+                        <span class="inline-flex items-center px-2 py-1 rounded text-xs font-bold ${sectionBadge}" title="Section: ${log.section}">
+                            ${log.section}
+                        </span>
+                        <span class="text-xs text-slate-400">${formatDate(log.timestamp)}</span>
+                    </div>
+                </div>
+                <!-- Document Name is now clickable to show details -->
+                <h3 class="font-bold text-slate-800 mb-2 cursor-pointer hover:text-blue-600 transition-colors" onclick="showDetailsModal('${log.id}')">
+                    ${log.fileName}
+                </h3>
+
+                <div class="flex space-x-2 mb-3">
+                    <span class="inline-flex items-center px-2 py-1 rounded text-xs font-bold ${statusBadge}">
+                        <i class="fas ${statusIcon} mr-1"></i> ${statusText}
+                    </span>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2 mb-2 text-xs">
+                    <div class="bg-slate-50 p-1.5 rounded border border-slate-200">
+                        <span class="text-slate-500 block">DTRAK</span>
+                        <span class="font-mono text-slate-700 font-medium">${displayDtrak}</span>
+                    </div>
+                    <div class="bg-slate-50 p-1.5 rounded border border-slate-200">
+                        <span class="text-slate-500 block">Contact/Dept</span>
+                        <span class="text-slate-700 font-medium truncate">${displayDept}</span>
+                    </div>
+                </div>
+                ${log.notes ? `<p class="text-xs text-slate-500 mt-2 italic border-t border-slate-50 pt-1">"${log.notes}"</p>` : ''}
+                <div class="flex justify-end pt-2 mt-2 space-x-2 border-t border-slate-100">
+                    <!-- Mobile Edit Button -->
+                    <button onclick="openEditModal('${log.id}')" 
+                            class="text-blue-600 text-xs font-medium flex items-center bg-blue-50 px-2 py-1 rounded hover:bg-blue-100 transition-colors">
+                        <i class="fas fa-edit mr-1"></i> Edit
+                    </button>
+                    <!-- Mobile Toggle Status -->
+                    <button onclick="toggleStatus('${log.id}')" 
+                            class="text-green-600 text-xs font-medium flex items-center bg-green-50 px-2 py-1 rounded hover:bg-green-100 transition-colors">
+                        <i class="fas ${isCompleted ? 'fa-undo' : 'fa-check'} mr-1"></i> ${isCompleted ? 'Mark Pending' : 'Mark Complete'}
+                    </button>
+                    <!-- Mobile Delete Button (using modal trigger) -->
+                    <button onclick="triggerDeleteLog('${log.id}')" class="text-red-500 text-xs font-medium flex items-center bg-red-50 px-2 py-1 rounded hover:bg-red-100 transition-colors">
+                        <i class="fas fa-trash-alt mr-1"></i> Delete
+                    </button>
+                </div>
+            `;
+            return { desktopRow, mobileCard };
+        }
+
+        // --- RENDER LOGS FUNCTION (UPDATED FOR NESTED GROUPING) ---
+        
+        // Helper to render the documents for a specific type within a section
+        function renderTypeSubGroup(typeLogs, typeName, colorClass, iconClass) {
+            if (typeLogs.length === 0) return;
+            
+            // Sub-header for the Type (e.g., Outgoing)
+            const subHeader = document.createElement('h4');
+            subHeader.className = `text-sm font-semibold mt-4 mb-0 px-6 py-2 ${colorClass} text-white shadow-md flex items-center w-full`;
+            subHeader.innerHTML = `<i class="fas ${iconClass} mr-2"></i> ${typeName} (${typeLogs.length} Records)`;
+            logContainer.appendChild(subHeader);
+
+            typeLogs.forEach(log => {
+                const { desktopRow, mobileCard } = createLogElements(log);
+                logContainer.appendChild(desktopRow);
+                logContainer.appendChild(mobileCard);
+            });
+            
+            // Add a small space after the subgroup in desktop view
+            const desktopSpacer = document.createElement('div');
+            desktopSpacer.className = 'hidden md:block h-3';
+            logContainer.appendChild(desktopSpacer);
+        }
+
+        // Helper to render an entire Section (e.g., Pharmacy)
+        function renderSection(sectionLogs, sectionName, sectionColorClass, sectionIconClass) {
+            const totalSectionLogs = sectionLogs.length;
+            if (totalSectionLogs === 0) return;
+
+            // 1. Render Main Section Header (Sticky)
+            const header = document.createElement('h3');
+            header.className = `section-header text-lg font-bold mt-6 mb-0 p-3 rounded-t-lg ${sectionColorClass} text-white shadow-lg flex items-center w-full`;
+            header.innerHTML = `<i class="fas ${sectionIconClass} mr-3"></i> ${sectionName} Documents (${totalSectionLogs} Total)`;
+            logContainer.appendChild(header);
+
+            // Add a visual separator for mobile view when a new section starts
+            const mobileSpacer = document.createElement('div');
+            mobileSpacer.className = 'md:hidden h-3';
+            logContainer.appendChild(mobileSpacer);
+
+            // 2. Filter into Type Sub-groups (Outgoing first)
+            let outgoingLogs = sectionLogs.filter(log => log.type === 'OUTGOING');
+            let incomingLogs = sectionLogs.filter(log => log.type === 'INCOMING');
+
+            // Sort by newest ID within each bucket
+            const sortByNewest = (arr) => arr.sort((a, b) => parseInt(b.id) - parseInt(a.id));
+            sortByNewest(outgoingLogs);
+            sortByNewest(incomingLogs);
+            
+            // 3. Render Outgoing Sub-group
+            renderTypeSubGroup(
+                outgoingLogs, 
+                'OUTGOING', 
+                'bg-emerald-600/90', 
+                'fa-arrow-up'
+            );
+
+            // 4. Render Incoming Sub-group
+            renderTypeSubGroup(
+                incomingLogs, 
+                'INCOMING', 
+                'bg-blue-600/90', 
+                'fa-arrow-down'
+            );
+        }
+
+        function renderLogs() {
+            const filterText = searchInput.value;
+            const typeFilter = filterType.value;
+            
+            logContainer.innerHTML = '';
+            
+            // 1. Filter logs based on search text and type dropdown
+            let filteredLogs = logs.filter(log => {
+                // Text Search
+                const fileName = log.fileName || '';
+                const dtrak = log.dtrakNum || '';
+                const dept = log.department || '';
+                const notes = log.notes || '';
+                const status = log.status || '';
+                const section = log.section || '';
+                const searchStr = (fileName + dtrak + dept + notes + status + section).toLowerCase();
+                const matchesText = searchStr.includes(filterText.toLowerCase());
+
+                // Type/Status/Section Filter Logic
+                let matchesFilter = false;
+                if (typeFilter === 'ALL') {
+                    matchesFilter = true;
+                } else if (typeFilter === 'COMPLETED') {
+                    matchesFilter = log.status === 'COMPLETED';
+                } else if (typeFilter === 'PLANNING_DOCS') {
+                    matchesFilter = log.section === 'PLANNING';
+                } else if (typeFilter === 'PHARMACY_DOCS') {
+                    matchesFilter = log.section === 'PHARMACY';
+                } else { // 'INCOMING' or 'OUTGOING'
+                    matchesFilter = log.type === typeFilter;
+                }
+
+                return matchesText && matchesFilter;
+            });
+            
+            // 2. Separate logs by main Section
+            let pharmacyLogs = filteredLogs.filter(log => log.section === 'PHARMACY');
+            let planningLogs = filteredLogs.filter(log => log.section === 'PLANNING');
+
+            // 3. Render the Section Groups (PHARMACY first, then PLANNING)
+            const totalDisplayCount = pharmacyLogs.length + planningLogs.length;
+            
+            renderSection(
+                pharmacyLogs, 
+                'Pharmacy', 
+                'bg-cyan-600', 
+                'fa-pills'
+            );
+            
+            renderSection(
+                planningLogs, 
+                'Planning', 
+                'bg-fuchsia-600', 
+                'fa-clipboard-list'
+            );
+
+            // 4. Update Counts and Empty State
+            totalCount.textContent = totalDisplayCount;
+
+            if (totalDisplayCount === 0) {
+                emptyState.classList.remove('hidden');
+                emptyState.classList.add('flex');
+            } else {
+                emptyState.classList.add('hidden');
+                emptyState.classList.remove('flex');
+            }
+        }
+        // --- END RENDER LOGS FUNCTION ---
+
+
+        // CSV Export Function
+        function exportToCSV() {
+            if (logs.length === 0) {
+                showToast('No data to export');
+                return;
+            }
+
+            // Updated Headers to include Status and Section
+            const headers = ['ID', 'Type', 'Document Name', 'Section', 'DTRAK Number', 'Department', 'Status', 'Date', 'Notes'];
+            const csvRows = [headers.join(',')];
+
+            logs.forEach(log => {
+                const row = [
+                    log.id,
+                    log.type,
+                    `"${(log.fileName || '').replace(/"/g, '""')}"`, 
+                    log.section || 'N/A', 
+                    `"${(log.dtrakNum || '').replace(/"/g, '""')}"`,
+                    `"${(log.department || '').replace(/"/g, '""')}"`,
+                    log.status || 'PENDING', 
+                    log.timestamp,
+                    `"${(log.notes || '').replace(/"/g, '""')}"`
+                ];
+                csvRows.push(row.join(','));
+            });
+
+            const csvString = csvRows.join('\n');
+            const blob = new Blob([csvString], { type: 'text/csv' });
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.setAttribute('hidden', '');
+            a.setAttribute('href', url);
+            a.setAttribute('download', `file_inventory_${new Date().toISOString().slice(0,10)}.csv`);
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            showToast('CSV downloaded');
+        }
+
+        // Make functions globally accessible (since they are referenced in HTML onclick)
+        window.toggleStatus = toggleStatus;
+        window.triggerDeleteLog = triggerDeleteLog;
+        window.showDetailsModal = showDetailsModal;
+        window.closeDetailsModal = closeDetailsModal;
+        window.openEditModal = openEditModal; // NEW
+        window.closeEditModal = closeEditModal; // NEW
+        window.triggerClearAllData = triggerClearAllData;
+        window.exportToCSV = exportToCSV;
+
+        // Initial Render
+        renderLogs();
+
+    </script>
+</body>
+</html>
